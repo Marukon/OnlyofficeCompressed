@@ -1,8 +1,0 @@
-node_modules/
-.DS_Store
-Thumbs.db
-*.log
-scripts/*.png
-.vscode/
-__pycache__/
-scripts/test_empty_list.py
