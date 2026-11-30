@@ -5,6 +5,9 @@
  */
 
 import { emptyDocx, emptyPdf, emptyPptx, emptyXlsx } from './empty.js';
+import { getDocumentType, getFileExt } from './file-types.js';
+import { X2T_WORKER } from './release.js';
+export { DocumentType, docTypeMap, getDocumentType, getFileExt } from './file-types.js';
 
 export const AscSaveTypes = {
   PartStart: 0,
@@ -12,35 +15,6 @@ export const AscSaveTypes = {
   Complete: 2,
   CompleteAll: 3,
 };
-
-export const DocumentType = {
-  Word: 'word',
-  Cell: 'cell',
-  Slide: 'slide',
-  Pdf: 'pdf',
-};
-
-export const docTypeMap = {
-  docx: 'word', doc: 'word', odt: 'word', rtf: 'word', txt: 'word', html: 'word',
-  mht: 'word', epub: 'word', fb2: 'word', mobi: 'word', docm: 'word', dotx: 'word',
-  dotm: 'word', oform: 'word', docxf: 'word',
-  pptx: 'slide', ppt: 'slide', odp: 'slide', ppsx: 'slide', pptm: 'slide',
-  ppsm: 'slide', potx: 'slide', potm: 'slide', otp: 'slide', odg: 'slide',
-  xlsx: 'cell', xls: 'cell', ods: 'cell', csv: 'cell', xlsm: 'cell',
-  xltx: 'cell', xltm: 'cell', xlsb: 'cell', ots: 'cell',
-  pdf: 'pdf',
-};
-
-export function getFileExt(name) {
-  if (!name) return '';
-  const parts = name.split('.');
-  return parts.length > 1 ? parts.pop().toLowerCase() : '';
-}
-
-export function getDocumentType(ext) {
-  const cleanExt = (ext || '').toLowerCase().replace(/^\./, '');
-  return docTypeMap[cleanExt] || 'word';
-}
 
 function mergeBuffers(buffers) {
   const totalLength = buffers.reduce((acc, buffer) => acc + buffer.length, 0);
@@ -55,6 +29,15 @@ function mergeBuffers(buffers) {
 
 function randomId() {
   return Math.random().toString(36).substring(2, 9);
+}
+
+export function downloadFile(data, name) {
+  const url = URL.createObjectURL(new Blob([data]));
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = name;
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(url), 30_000);
 }
 
 function getBlobUrl(data, type = 'application/octet-stream') {
@@ -503,15 +486,12 @@ export function createFetchProxy(target = globalThis.fetch, targetWin = null) {
  * X2t WebAssembly Converter proxy using Web Worker
  */
 export class X2tConverter {
-  constructor(workerUrl = './x2t/x2t.worker.js') {
+  constructor(workerUrl = X2T_WORKER) {
     this.workerUrl = workerUrl;
     this.worker = null;
     this.initPromise = null;
     this.messageId = 0;
     this.pendingMessages = new Map();
-    if (globalThis.Worker) {
-      this.init();
-    }
   }
 
   init() {
@@ -538,15 +518,14 @@ export class X2tConverter {
         };
 
         this.worker.onerror = (err) => {
-          console.error('[X2tConverter] Worker 异常:', err);
+          const error = new Error(err.message || '文档转换器启动失败');
+          reject(error);
           for (const [, pending] of this.pendingMessages) {
-            pending.reject(err);
+            pending.reject(error);
           }
           this.pendingMessages.clear();
         };
 
-        // Fallback resolve in case ready message was emitted before handler
-        setTimeout(resolve, 800);
       } catch (err) {
         this.initPromise = null;
         reject(err);
@@ -586,7 +565,7 @@ export class X2tConverter {
   }
 }
 
-export const defaultConverter = new X2tConverter('./x2t/x2t.worker.js');
+export const defaultConverter = new X2tConverter();
 
 /**
  * ONLYOFFICE In-Browser Document Server
@@ -614,6 +593,7 @@ export class EditorServer {
     // 原始文档二进制（未经 x2t 转换），用于本地判定扩展 PDF 表单
     this.sourceData = null;
 
+    this.downloadOnSave = true;
     this.downloadId = '';
     this.downloadParts = [];
 
@@ -967,13 +947,8 @@ export class EditorServer {
         const finalData = new Uint8Array(output);
 
         // Trigger browser download if triggered by user download
-        const blob = new Blob([finalData]);
-        const downloadUrl = URL.createObjectURL(blob);
-        const a = document.createElement('a');
-        a.href = downloadUrl;
-        a.download = targetTitle;
-        a.click();
-        URL.revokeObjectURL(downloadUrl);
+        if (this.downloadOnSave) downloadFile(finalData, targetTitle);
+        this.downloadOnSave = true;
 
         // Notify callback (for auto-saving into IndexedDB)
         if (typeof this.onSaveDocument === 'function') {

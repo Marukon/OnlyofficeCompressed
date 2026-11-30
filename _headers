@@ -1,9 +1,9 @@
 /*
   Access-Control-Allow-Origin: *
 
-/x2t/*.wasm.gz
+/x2t/9.3.2-4/x2t.wasm.gz
   Content-Type: application/gzip
   Cache-Control: public, max-age=31536000, immutable
 
-/v9.3.0.24-1/*
+/v10.0.0/*
   Cache-Control: public, max-age=31536000, immutable

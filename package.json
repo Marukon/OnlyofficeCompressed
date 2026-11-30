@@ -1,0 +1,12 @@
+{
+  "name": "onlyoffice-compressed",
+  "private": true,
+  "scripts": {
+    "build:home": "node scripts/build-home.js",
+    "export:pages": "node scripts/export-pages.js",
+    "verify:pages": "node scripts/verify-sizes.js"
+  },
+  "devDependencies": {
+    "esbuild": "0.25.12"
+  }
+}

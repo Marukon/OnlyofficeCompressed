@@ -1,246 +1,140 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="zh-CN">
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Office文档管理器 - 纯前端极速离线办公套件</title>
-  <link rel="icon" type="image/x-icon" href="./favicon.ico">
-  <link rel="stylesheet" href="./assets/css/style.css">
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="在浏览器中创建、打开和管理 Office 文档。">
+  <title>文档工作台 · ONLYOFFICE</title>
+  <link rel="icon" href="./favicon.ico">
+  <link rel="stylesheet" href="./assets/css/site.min.css">
+  <script type="module" src="./assets/js/app.min.js"></script>
 </head>
 <body>
-
-  <!-- 顶部主标题区域 -->
-  <header class="header-container">
-    <div class="header-title-wrap">
-      <svg viewBox="0 0 24 24">
-        <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8l-6-6zM6 4h7v5h5v11H6V4z"/>
-        <path d="M8 12h8v2H8zm0 4h8v2H8z"/>
-      </svg>
-      <span>Office文档管理器</span>
-    </div>
-    <div class="header-subtitle">创建、打开和管理您的办公文档</div>
-  </header>
-
-  <!-- 主内容白色卡片容器 -->
-  <main class="main-wrapper" id="main-wrapper">
-
-    <!-- 1. 新建文档栏目 -->
-    <section class="section-container">
-      <div class="section-title">
-        <svg viewBox="0 0 24 24" fill="none">
-          <circle cx="12" cy="12" r="10" fill="#5b5ee8"/>
-          <path d="M12 7v10M7 12h10" stroke="#ffffff" stroke-width="2.5" stroke-linecap="round"/>
-        </svg>
-        <span>新建文档</span>
+  <svg xmlns="http://www.w3.org/2000/svg" class="icon-library" aria-hidden="true">
+    <symbol id="i-brand" viewBox="0 0 24 24"><path d="m3 9 9-5 9 5-9 5-9-5Zm0 4 9 5 9-5M3 17l9 5 9-5"/></symbol>
+    <symbol id="i-upload" viewBox="0 0 24 24"><path d="M12 16V4m-5 5 5-5 5 5M4 15v4a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-4"/></symbol>
+    <symbol id="i-download" viewBox="0 0 24 24"><path d="M12 4v12m-5-5 5 5 5-5M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3"/></symbol>
+    <symbol id="i-link" viewBox="0 0 24 24"><path d="m10 14 4-4m-6.4 1.6-2 2a3.4 3.4 0 0 0 4.8 4.8l2-2m-1-8 2-2a3.4 3.4 0 0 1 4.8 4.8l-2 2"/></symbol>
+    <symbol id="i-arrow" viewBox="0 0 24 24"><path d="M5 12h14m-6-6 6 6-6 6"/></symbol>
+    <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="M12 7v5l3 2"/></symbol>
+    <symbol id="i-file" viewBox="0 0 24 24"><path d="M13 3H6a1 1 0 0 0-1 1v16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V9l-6-6Zm0 0v6h6M8 13h8m-8 4h6"/></symbol>
+    <symbol id="i-lock" viewBox="0 0 24 24"><rect x="6" y="10" width="12" height="10" rx="2"/><path d="M9 10V7a3 3 0 0 1 6 0v3m-3 4v2"/></symbol>
+    <symbol id="i-chevron" viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></symbol>
+    <symbol id="i-back" viewBox="0 0 24 24"><path d="M19 12H5m6-6-6 6 6 6"/></symbol>
+  </svg>
+  <div id="main-wrapper">
+    <header class="masthead">
+      <div class="shell masthead-inner">
+        <a class="brand" href="./" aria-label="ONLYOFFICE 文档工作台首页">
+          <span class="brand-mark"><svg aria-hidden="true"><use href="#i-brand"/></svg></span>
+          <span>ONLYOFFICE <small>文档工作台</small></span>
+        </a>
+        <span class="local-label"><span></span> 本地工作区</span>
       </div>
-
-      <div class="create-grid">
-        <!-- Word -->
-        <div class="create-card card-word" data-type="docx" title="创建 Word (.docx) 文档">
-          <div class="card-icon">
-            <svg viewBox="0 0 40 40" width="44" height="44" fill="none">
-              <rect width="40" height="40" rx="8" fill="#2563eb"/>
-              <path d="M11 13h4.2l3 10.5 3-10.5h4.2l3.4 14h-3.6l-1.8-8.5-2.9 8.5h-3.8l-2.9-8.5-1.8 8.5H8.6L11 13z" fill="#ffffff"/>
-            </svg>
+    </header>
+    <main class="shell">
+      <section class="hero" aria-labelledby="page-title">
+        <div class="hero-copy">
+          <h1 id="page-title">文档工作台</h1>
+          <p>打开手头的文件，或从一份空白文档开始。</p>
+          <div class="hero-actions">
+            <button class="primary" type="button" id="btn-select-file"><svg class="icon" aria-hidden="true"><use href="#i-upload"/></svg> 打开本地文件</button>
+            <span>也可拖放到右侧区域</span>
           </div>
-          <div class="card-title">Word文档</div>
-          <div class="card-desc">创建新的Word文档</div>
+          <input type="file" id="file-input" hidden accept=".docx,.xlsx,.pptx,.pdf,.doc,.xls,.ppt,.odt,.ods,.odp,.txt,.rtf">
         </div>
-
-        <!-- Excel -->
-        <div class="create-card card-excel" data-type="xlsx" title="创建 Excel (.xlsx) 表格">
-          <div class="card-icon">
-            <svg viewBox="0 0 40 40" width="44" height="44" fill="none">
-              <rect width="40" height="40" rx="8" fill="#16a34a"/>
-              <path d="M12 13h4.5l3.5 6.2 3.5-6.2H28l-5.8 8.5 6 8.5h-4.6L20 23.5l-3.6 5.5H12l6-8.5L12 13z" fill="#ffffff"/>
-            </svg>
-          </div>
-          <div class="card-title">Excel表格</div>
-          <div class="card-desc">创建新的Excel表格</div>
+        <div class="hero-art" aria-hidden="true">
+          <svg viewBox="0 0 365 205" fill="none">
+            <defs>
+              <pattern id="hero-dots" width="16" height="16" patternUnits="userSpaceOnUse"><circle cx="2" cy="2" r="1" fill="#aa7664" opacity=".42"/></pattern>
+              <filter id="paper-shadow" x="-50%" y="-50%" width="210%" height="210%"><feDropShadow dx="0" dy="8" stdDeviation="12" flood-color="#724531" flood-opacity=".14"/></filter>
+            </defs>
+            <rect x="85" y="11" width="248" height="182" rx="20" fill="url(#hero-dots)"/>
+            <circle cx="206" cy="103" r="77" stroke="#e0bba7"/>
+            <circle cx="206" cy="103" r="94" stroke="#e8cabc"/>
+            <g transform="translate(210 34) rotate(16 46 62)" filter="url(#paper-shadow)">
+              <rect x=".5" y=".5" width="91" height="122" rx="9" fill="#f2d6c2" stroke="#c99a82"/>
+              <rect x="15" y="20" width="62" height="42" rx="4" fill="#dfad91"/>
+              <path d="M15 78h55m-55 11h44" stroke="#a46e56" stroke-width="2" stroke-linecap="round"/>
+            </g>
+            <g transform="translate(108 37) rotate(-16 46 62)" filter="url(#paper-shadow)">
+              <rect x=".5" y=".5" width="91" height="122" rx="9" fill="#eaf1e3" stroke="#a0b399"/>
+              <path d="M15 32h62m-62 18h62m-62 18h62m-62 18h62M35 32v54m21-54v54" stroke="#80a178" stroke-linecap="round"/>
+              <path d="M15 21h26" stroke="#55794b" stroke-width="4" stroke-linecap="round"/>
+            </g>
+            <g transform="translate(161 21) rotate(-2 47 70)" filter="url(#paper-shadow)">
+              <path d="M10 1h64l23 23v103a9 9 0 0 1-9 9H10a9 9 0 0 1-9-9V10a9 9 0 0 1 9-9Z" fill="#fffdf9" stroke="#cda891"/>
+              <path d="M74 1v16a7 7 0 0 0 7 7h16" fill="#f3e1d3" stroke="#cda891"/>
+              <path d="M20 33h32" stroke="#9e503b" stroke-width="5" stroke-linecap="round"/>
+              <path d="M20 50h58m-58 11h55m-55 11h36m-36 37h29" stroke="#d3b4a3" stroke-width="2" stroke-linecap="round"/>
+              <rect x="19" y="85" width="43" height="14" rx="3" fill="#f2dbcd"/>
+            </g>
+            <path d="M310 42v14m-7-7h14M92 142v14m-7-7h14" stroke="#a15742" stroke-width="1.5" stroke-linecap="round"/>
+          </svg>
         </div>
+      </section>
 
-        <!-- PowerPoint -->
-        <div class="create-card card-ppt" data-type="pptx" title="创建 PowerPoint (.pptx) 演示文稿">
-          <div class="card-icon">
-            <svg viewBox="0 0 40 40" width="44" height="44" fill="none">
-              <rect width="40" height="40" rx="8" fill="#ea580c"/>
-              <path d="M13 13h7.5c3.6 0 6 2 6 5s-2.4 5-6 5H17v6h-4V13zm4 3.5v3h3.5c1.4 0 2.2-.6 2.2-1.5s-.8-1.5-2.2-1.5H17z" fill="#ffffff"/>
-            </svg>
+      <div class="workspace">
+        <section class="create-section" aria-labelledby="create-title">
+          <div class="section-heading"><h2 id="create-title">新建文档</h2></div>
+          <div class="create-grid">
+            <button class="create-card card-word" data-type="docx" type="button"><span class="file-mark" aria-hidden="true">W</span><span class="card-name">文字文档</span><span class="card-format">DOCX</span></button>
+            <button class="create-card card-excel" data-type="xlsx" type="button"><span class="file-mark" aria-hidden="true">X</span><span class="card-name">电子表格</span><span class="card-format">XLSX</span></button>
+            <button class="create-card card-ppt" data-type="pptx" type="button"><span class="file-mark" aria-hidden="true">P</span><span class="card-name">演示文稿</span><span class="card-format">PPTX</span></button>
+            <button class="create-card card-pdf" data-type="pdf" type="button"><span class="file-mark" aria-hidden="true">PDF</span><span class="card-name">PDF 文档</span><span class="card-format">PDF</span></button>
           </div>
-          <div class="card-title">PowerPoint演示</div>
-          <div class="card-desc">创建新的PPT演示文稿</div>
-        </div>
-
-        <!-- PDF -->
-        <div class="create-card card-pdf" data-type="pdf" title="创建 PDF (.pdf) 文档">
-          <div class="card-icon">
-            <svg viewBox="0 0 40 40" width="44" height="44" fill="none">
-              <rect width="40" height="40" rx="8" fill="#dc2626"/>
-              <path d="M12 13h10.5c3.2 0 5.5 1.8 5.5 4.5s-2.3 4.5-5.5 4.5H16v7h-4V13zm4 3.2v3.1h6.2c1.2 0 2-.6 2-1.55s-.8-1.55-2-1.55H16z" fill="#ffffff"/>
-              <circle cx="28" cy="27" r="2" fill="#ffffff"/>
-            </svg>
-          </div>
-          <div class="card-title">PDF文档</div>
-          <div class="card-desc">创建新的PDF文档</div>
-        </div>
-      </div>
-    </section>
-
-    <!-- 2. 打开文档栏目 -->
-    <section class="section-container section-divider">
-      <div class="section-title">
-        <svg viewBox="0 0 24 24" fill="none">
-          <path d="M3 7v10a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-6l-2-2H5a2 2 0 0 0-2 2z" fill="#5b5ee8"/>
-        </svg>
-        <span>打开文档</span>
-      </div>
-
-      <div class="open-grid">
-        <!-- 本地文件卡片 -->
-        <div class="open-box">
-          <div class="box-header">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-              <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
-              <polyline points="17 8 12 3 7 8"/>
-              <line x1="12" y1="3" x2="12" y2="15"/>
-            </svg>
-            <span>本地文件</span>
-          </div>
-          <div class="dropzone" id="dropzone">
-            <div class="dropzone-icon">
-              <svg viewBox="0 0 24 24">
-                <path d="M19.35 10.04C18.67 6.59 15.64 4 12 4 9.11 4 6.6 5.64 5.35 8.04 2.34 8.36 0 10.91 0 14c0 3.31 2.69 6 6 6h13c2.76 0 5-2.24 5-5 0-2.64-2.05-4.78-4.65-4.96zM14 13v4h-4v-4H7l5-5 5 5h-3z"/>
-              </svg>
-            </div>
-            <div class="dropzone-text">点击选择文件或拖拽文件到此处</div>
-            <input type="file" id="file-input" style="display: none;" accept=".docx,.xlsx,.pptx,.pdf,.doc,.xls,.ppt,.odt,.ods,.odp,.txt,.rtf">
-            <button class="btn-primary" id="btn-select-file">
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor">
-                <path d="M10 4H4c-1.1 0-1.99.9-1.99 2L2 18c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V8c0-1.1-.9-2-2-2h-8l-2-2z"/>
-              </svg>
-              <span>选择文件</span>
+        </section>
+        <section class="import-section" aria-labelledby="import-title">
+          <div class="section-heading"><h2 id="import-title">导入文档</h2></div>
+          <div class="import-panel">
+            <button class="dropzone" type="button" id="dropzone">
+              <svg class="icon" aria-hidden="true"><use href="#i-upload"/></svg>
+              <span><strong>将文件拖到这里</strong><small>或点击选择文件</small></span>
             </button>
+            <details class="url-panel">
+              <summary><svg class="icon" aria-hidden="true"><use href="#i-link"/></svg> 从链接打开<svg class="icon url-chevron" aria-hidden="true"><use href="#i-chevron"/></svg></summary>
+              <form id="url-form">
+                <label for="url-input">文件直链</label>
+                <div class="url-field">
+                  <input id="url-input" type="url" placeholder="https://…" required>
+                  <button type="submit" id="btn-open-url" class="secondary">打开</button>
+                </div>
+              </form>
+            </details>
           </div>
-        </div>
-
-        <!-- 网络链接卡片 -->
-        <div class="open-box">
-          <div class="box-header">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-              <path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/>
-              <path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/>
-            </svg>
-            <span>网络链接</span>
+        </section>
+        <section class="recent-section" aria-labelledby="recent-title">
+          <div class="section-heading"><h2 id="recent-title">最近文件</h2></div>
+          <div id="recent-list" class="recent-list" aria-live="polite">
+            <p class="list-status">正在读取本地记录…</p>
           </div>
-          <div class="url-content-wrap">
-            <input type="text" id="url-input" class="url-input" placeholder="输入文档的网络链接地址...">
-            <div>
-              <button class="btn-primary" id="btn-open-url">
-                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                  <path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/>
-                  <polyline points="15 3 21 3 21 9"/>
-                  <line x1="10" y1="14" x2="21" y2="3"/>
-                </svg>
-                <span>打开链接</span>
-              </button>
-            </div>
-          </div>
-        </div>
-      </div>
-    </section>
-
-    <!-- 3. 最近文件栏目 -->
-    <section class="section-container section-divider">
-      <div class="section-title">
-        <svg viewBox="0 0 24 24" fill="none" stroke="#5b5ee8" stroke-width="2">
-          <circle cx="12" cy="12" r="10"/>
-          <polyline points="12 6 12 12 16 14"/>
-        </svg>
-        <span>最近文件</span>
+        </section>
       </div>
 
-      <div class="recent-list" id="recent-list">
-        <!-- 动态由 app.js 渲染 -->
-      </div>
-    </section>
-
-  </main>
-
-  <!-- 全屏 ONLYOFFICE 编辑器容器 -->
-  <div class="editor-container" id="editor-container">
-    <div class="editor-navbar">
-      <div class="editor-nav-left">
-        <button class="btn-back" id="btn-back">
-          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-            <line x1="19" y1="12" x2="5" y2="12"/>
-            <polyline points="12 19 5 12 12 5"/>
-          </svg>
-          <span>返回文档管理器</span>
-        </button>
-        <span class="editor-doc-title" id="editor-doc-title">文档.docx</span>
-      </div>
-
-      <div class="editor-nav-center">
-        <div class="save-status-badge" id="save-status">🟢 已保存</div>
-      </div>
-
-      <div class="editor-nav-right">
-        <button class="btn-editor-action" id="btn-save">
-          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-            <path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/>
-            <polyline points="17 21 17 13 7 13 7 21"/>
-            <polyline points="7 3 7 8 15 8"/>
-          </svg>
-          <span>保存</span>
-        </button>
-        <button class="btn-editor-action" id="btn-download">
-          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
-            <polyline points="7 10 12 15 17 10"/>
-            <line x1="12" y1="15" x2="12" y2="3"/>
-          </svg>
-          <span>导出下载</span>
-        </button>
-      </div>
-    </div>
-
-    <!-- ONLYOFFICE 挂载占位容器 -->
-    <div id="editor-placeholder"></div>
+      <footer class="site-footer">
+        <span><svg class="icon" aria-hidden="true"><use href="#i-lock"/></svg> 本地文件在浏览器内处理</span>
+        <a href="https://github.com/Marukon/OnlyofficeCompressed">项目源码 <svg class="icon" aria-hidden="true"><use href="#i-arrow"/></svg></a>
+      </footer>
+    </main>
   </div>
 
-  <!-- 全屏加载遮罩层 -->
-  <div class="loading-mask" id="loading-mask">
-    <div class="spinner"></div>
-    <div class="loading-title" id="loading-title">正在加载...</div>
-    <div class="loading-subtitle" id="loading-subtitle">基于原生 DecompressionStream 极速流式解压</div>
+  <section class="editor-container" id="editor-container" aria-label="文档编辑器" hidden>
+    <header class="editor-navbar">
+      <button class="secondary btn-back" type="button" id="btn-back"><svg class="icon" aria-hidden="true"><use href="#i-back"/></svg><span>返回</span></button>
+      <span class="editor-doc-title" id="editor-doc-title"></span>
+      <span class="save-status" id="save-status" role="status"></span>
+      <button class="secondary" type="button" id="btn-save">保存</button>
+      <button class="primary" type="button" id="btn-download"><svg class="icon" aria-hidden="true"><use href="#i-download"/></svg><span>导出</span></button>
+    </header>
+    <div id="editor-frame"><div id="editor-placeholder"></div></div>
+  </section>
+
+  <div class="loading-mask" id="loading-mask" role="status" hidden>
+    <div class="spinner" aria-hidden="true"></div>
+    <strong id="loading-title">正在打开文档…</strong>
+    <span id="loading-subtitle"></span>
   </div>
-
-  <!-- Toast 提示框 -->
-  <div class="toast" id="toast"></div>
-
-  <!-- 自动清理 ServiceWorker 缓存，保障纯前端内存虚拟请求畅通 -->
-  <script>
-    if ('serviceWorker' in navigator) {
-      navigator.serviceWorker.getRegistrations().then(function (registrations) {
-        for (let reg of registrations) {
-          reg.unregister();
-        }
-      });
-      if ('caches' in window) {
-        caches.keys().then(function (names) {
-          for (let name of names) {
-            caches.delete(name);
-          }
-        });
-      }
-    }
-  </script>
-
-  <!-- 引入 ONLYOFFICE DocsAPI -->
-  <script src="./v9.3.0.24-1/web-apps/apps/api/documents/api.js"></script>
-
-  <!-- 启动业务主应用 -->
-  <script type="module" src="./assets/js/app.js"></script>
-
+  <div class="toast" id="toast" role="status"></div>
+  <noscript><p class="noscript">请启用 JavaScript 后使用文档工作台。</p></noscript>
 </body>
 </html>

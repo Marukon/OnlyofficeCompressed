@@ -4,51 +4,21 @@
  */
 
 import { docDB } from './db.js';
-import {
-  EditorServer,
-  MockSocket,
-  io,
-  createXHRProxy,
-  createFetchProxy,
-  getDocumentType,
-  getFileExt,
-  isExtendedPdfFile,
-  defaultConverter,
-} from './editor-runtime.js';
-import { emptyDocx, emptyPdf, emptyPptx, emptyXlsx } from './empty.js';
+import { getDocumentType, getFileExt } from './file-types.js';
+import { DOCS_API } from './release.js';
 
-// SVG 图标集合（高保真还原）
-const ICONS = {
-  word: `<svg viewBox="0 0 40 40" width="36" height="36" fill="none">
-    <rect width="40" height="40" rx="8" fill="#2563eb"/>
-    <path d="M11 13h4.2l3 10.5 3-10.5h4.2l3.4 14h-3.6l-1.8-8.5-2.9 8.5h-3.8l-2.9-8.5-1.8 8.5H8.6L11 13z" fill="#ffffff"/>
-  </svg>`,
-  excel: `<svg viewBox="0 0 40 40" width="36" height="36" fill="none">
-    <rect width="40" height="40" rx="8" fill="#16a34a"/>
-    <path d="M12 13h4.5l3.5 6.2 3.5-6.2H28l-5.8 8.5 6 8.5h-4.6L20 23.5l-3.6 5.5H12l6-8.5L12 13z" fill="#ffffff"/>
-  </svg>`,
-  ppt: `<svg viewBox="0 0 40 40" width="36" height="36" fill="none">
-    <rect width="40" height="40" rx="8" fill="#ea580c"/>
-    <path d="M13 13h7.5c3.6 0 6 2 6 5s-2.4 5-6 5H17v6h-4V13zm4 3.5v3h3.5c1.4 0 2.2-.6 2.2-1.5s-.8-1.5-2.2-1.5H17z" fill="#ffffff"/>
-  </svg>`,
-  pdf: `<svg viewBox="0 0 40 40" width="36" height="36" fill="none">
-    <rect width="40" height="40" rx="8" fill="#dc2626"/>
-    <path d="M12 13h10.5c3.2 0 5.5 1.8 5.5 4.5s-2.3 4.5-5.5 4.5H16v7h-4V13zm4 3.2v3.1h6.2c1.2 0 2-.6 2-1.55s-.8-1.55-2-1.55H16z" fill="#ffffff"/>
-    <circle cx="28" cy="27" r="2" fill="#ffffff"/>
-  </svg>`,
-  defaultDoc: `<svg viewBox="0 0 40 40" width="36" height="36" fill="none">
-    <rect width="40" height="40" rx="8" fill="#64748b"/>
-    <path d="M14 12h12v3H14v-3zm0 6h12v3H14v-3zm0 6h8v3H14v-3z" fill="#ffffff"/>
-  </svg>`,
+const DOC_MARKS = {
+  word: ['card-word', 'W'],
+  cell: ['card-excel', 'X'],
+  slide: ['card-ppt', 'P'],
+  pdf: ['card-pdf', 'PDF'],
 };
 
-function getDocIcon(type) {
-  const t = (type || '').toLowerCase();
-  if (['docx', 'doc', 'word', 'dotx', 'dotm', 'rtf', 'txt'].includes(t)) return ICONS.word;
-  if (['xlsx', 'xls', 'cell', 'csv', 'xlsm', 'xltx'].includes(t)) return ICONS.excel;
-  if (['pptx', 'ppt', 'slide', 'potx', 'potm'].includes(t)) return ICONS.ppt;
-  if (['pdf'].includes(t)) return ICONS.pdf;
-  return ICONS.defaultDoc;
+function element(tag, className, text) {
+  const node = document.createElement(tag);
+  node.className = className;
+  if (text != null) node.textContent = text;
+  return node;
 }
 
 function formatFileSize(bytes) {
@@ -73,9 +43,6 @@ function formatDateTime(timestamp) {
 
 class AppManager {
   constructor() {
-    this.server = new EditorServer({
-      onSaveDocument: (doc) => this.handleDocumentSaved(doc),
-    });
     this.currentEditor = null;
     this.activeDocId = null;
 
@@ -88,7 +55,7 @@ class AppManager {
     // 容器与视图
     this.mainWrapper = document.getElementById('main-wrapper');
     this.editorContainer = document.getElementById('editor-container');
-    this.editorPlaceholder = document.getElementById('editor-placeholder');
+    this.editorFrame = document.getElementById('editor-frame');
     this.loadingMask = document.getElementById('loading-mask');
     this.loadingTitle = document.getElementById('loading-title');
     this.loadingSubtitle = document.getElementById('loading-subtitle');
@@ -106,7 +73,6 @@ class AppManager {
     this.btnSelectFile = document.getElementById('btn-select-file');
     this.dropzone = document.getElementById('dropzone');
     this.urlInput = document.getElementById('url-input');
-    this.btnOpenUrl = document.getElementById('btn-open-url');
     this.recentListEl = document.getElementById('recent-list');
   }
 
@@ -120,7 +86,9 @@ class AppManager {
     });
 
     // 选择本地文件
-    this.btnSelectFile.addEventListener('click', () => this.fileInput.click());
+    for (const button of [this.btnSelectFile, this.dropzone]) {
+      button.addEventListener('click', () => this.fileInput.click());
+    }
     this.fileInput.addEventListener('change', (e) => {
       const file = e.target.files?.[0];
       if (file) {
@@ -153,57 +121,52 @@ class AppManager {
       }
     });
 
-    // 打开网络链接
-    this.btnOpenUrl.addEventListener('click', () => {
-      const url = this.urlInput.value.trim();
-      if (!url) {
-        this.showToast('请输入有效的网络文档链接');
+    document.getElementById('url-form').addEventListener('submit', (event) => {
+      event.preventDefault();
+      const url = new URL(this.urlInput.value);
+      if (!['http:', 'https:'].includes(url.protocol)) {
+        this.urlInput.setCustomValidity('请输入以 http:// 或 https:// 开头的链接。');
+        this.urlInput.reportValidity();
         return;
       }
-      this.openUrlDocument(url);
+      this.openUrlDocument(url.href);
     });
-
-    this.urlInput.addEventListener('keydown', (e) => {
-      if (e.key === 'Enter') {
-        this.btnOpenUrl.click();
-      }
-    });
+    this.urlInput.addEventListener('input', () => this.urlInput.setCustomValidity(''));
 
     // 编辑器导航栏按钮
     this.btnBack.addEventListener('click', () => this.closeEditor());
 
-    this.btnSave.addEventListener('click', () => {
-      if (this.currentEditor) {
-        this.showToast('正在触发保存...');
-        // ONLYOFFICE 核心保存指令
-        try {
-          this.currentEditor.downloadAs?.();
-        } catch (err) {
-          console.error('保存触发异常:', err);
-        }
-      }
-    });
-
-    this.btnDownload.addEventListener('click', () => {
-      if (this.currentEditor) {
-        try {
-          const doc = this.server.getDocument();
-          this.currentEditor.downloadAs?.({ title: doc.title });
-        } catch (err) {
-          console.error('下载触发异常:', err);
-        }
-      }
-    });
+    this.btnSave.addEventListener('click', () => this.requestExport(false));
+    this.btnDownload.addEventListener('click', () => this.requestExport(true));
   }
 
-  showLoading(title, subtitle = '基于原生 DecompressionStream 极速流式解压') {
+  async requestExport(download) {
+    const editor = this.currentEditor;
+    if (!editor) return;
+    try {
+      const record = await docDB.getDocument(this.activeDocId);
+      if (this.currentEditor !== editor) return;
+      if (!this.saveStatusEl.hasAttribute('data-dirty') && record?.data) {
+        if (download) this.runtime.downloadFile(record.data, record.title);
+        else this.showToast('已保存到本地工作台');
+        return;
+      }
+      this.server.downloadOnSave = download;
+      editor.downloadAs({ fileType: this.server.fileType });
+    } catch (err) {
+      this.server.downloadOnSave = true;
+      this.showToast('无法生成文件：' + err.message);
+    }
+  }
+
+  showLoading(title, subtitle = '正在准备文档编辑器') {
     this.loadingTitle.textContent = title;
     this.loadingSubtitle.textContent = subtitle;
-    this.loadingMask.style.display = 'flex';
+    this.loadingMask.hidden = false;
   }
 
   hideLoading() {
-    this.loadingMask.style.display = 'none';
+    this.loadingMask.hidden = true;
   }
 
   showToast(message) {
@@ -212,41 +175,13 @@ class AppManager {
     clearTimeout(this._toastTimer);
     this._toastTimer = setTimeout(() => {
       this.toastEl.classList.remove('show');
+      this.toastEl.textContent = '';
     }, 2800);
   }
 
   setSaveStatus(saved = true) {
-    if (saved) {
-      this.saveStatusEl.innerHTML = `🟢 已保存`;
-      this.saveStatusEl.style.background = '#dcfce7';
-      this.saveStatusEl.style.color = '#166534';
-    } else {
-      this.saveStatusEl.innerHTML = `🟡 未保存更改`;
-      this.saveStatusEl.style.background = '#fef9c3';
-      this.saveStatusEl.style.color = '#854d0e';
-    }
-  }
-
-  /**
-   * 处理编辑器保存回调，持久化更新至 IndexedDB
-   */
-  async handleDocumentSaved(doc) {
-    try {
-      console.log('[AppManager] 收到文档保存通知:', doc.title);
-      await docDB.saveDocument({
-        id: this.activeDocId || doc.id,
-        title: doc.title,
-        fileType: doc.fileType,
-        size: doc.data ? doc.data.byteLength : 0,
-        updatedAt: Date.now(),
-        createdAt: Date.now(),
-        data: doc.data,
-      });
-      this.setSaveStatus(true);
-      this.showToast('文档已自动保存到本地库');
-    } catch (e) {
-      console.error('[AppManager] handleDocumentSaved 失败:', e);
-    }
+    this.saveStatusEl.textContent = saved ? '已保存' : '有未保存的更改';
+    this.saveStatusEl.toggleAttribute('data-dirty', !saved);
   }
 
   /**
@@ -254,77 +189,84 @@ class AppManager {
    */
   async initRecentDocuments() {
     try {
-      let docs = await docDB.getAllDocuments();
-      // 清除历史测试种子数据（如以 seed- 开头的默认数据）
-      const seeds = docs.filter((d) => d.id && String(d.id).startsWith('seed-'));
-      if (seeds.length > 0) {
-        for (const s of seeds) {
-          await docDB.deleteDocument(s.id);
-        }
-        docs = await docDB.getAllDocuments();
-      }
-      this.renderRecentDocuments(docs);
+      const docs = await docDB.getAllDocuments();
+      this.renderRecentDocuments(docs.filter(({ id }) => !String(id).startsWith('seed-')));
     } catch (err) {
-      console.error('加载最近文档错误:', err);
+      this.recentListEl.replaceChildren(element('p', 'list-status', '暂时无法读取本地文件记录。'));
+      console.error(err);
     }
   }
 
-  /**
-   * 渲染最近文档列表
-   */
   renderRecentDocuments(docs) {
-    this.recentListEl.innerHTML = '';
-    if (!docs || docs.length === 0) {
-      this.recentListEl.innerHTML = `<div class="empty-state">暂无最近打开的文档，可在上方新建或打开文档</div>`;
+    this.recentListEl.replaceChildren();
+    if (!docs.length) {
+      const state = element('div', 'empty-state');
+      const text = document.createElement('span');
+      state.innerHTML = '<svg class="icon" aria-hidden="true"><use href="#i-clock"/></svg>';
+      text.append(element('strong', '', '暂无最近文件'), element('small', '', '新建或打开的文件会显示在这里。'));
+      state.append(text);
+      this.recentListEl.append(state);
       return;
     }
+    for (const item of docs) {
+      const row = element('div', 'recent-item');
+      const main = element('div', 'item-main');
+      const ext = (item.fileType || getFileExt(item.title) || '').toLowerCase();
+      const [tint, letter] = DOC_MARKS[getDocumentType(ext)] || ['', ''];
+      const mark = element('span', 'file-mark ' + tint, ext.toUpperCase() || letter || '文件');
+      mark.setAttribute('aria-hidden', 'true');
+      const info = element('div', 'item-info');
+      const name = element('div', 'item-name', item.title);
+      name.title = item.title;
+      info.append(name, element('div', 'item-meta', [
+        item.size ? formatFileSize(item.size) : '', item.updatedAt ? formatDateTime(item.updatedAt) : '',
+      ].filter(Boolean).join(' · ')));
+      main.append(mark, info);
 
-    docs.forEach((item) => {
-      const row = document.createElement('div');
-      row.className = 'recent-item';
-      row.innerHTML = `
-        <div class="item-left">
-          <div class="item-icon">${getDocIcon(item.fileType || getFileExt(item.title))}</div>
-          <div class="item-info">
-            <div class="item-name" title="${item.title}">${item.title}</div>
-            <div class="item-meta">大小: ${formatFileSize(item.size)} | 修改时间: ${formatDateTime(item.updatedAt)}</div>
-          </div>
-        </div>
-        <div class="item-actions">
-          <button class="btn-action-open" data-id="${item.id}">
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg>
-            打开
-          </button>
-          <button class="btn-action-delete" data-id="${item.id}">
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/><line x1="10" y1="11" x2="10" y2="17"/><line x1="14" y1="11" x2="14" y2="17"/></svg>
-            删除
-          </button>
-        </div>
-      `;
-
-      // 绑定行按钮
-      row.querySelector('.btn-action-open').addEventListener('click', () => {
-        this.openRecentDocument(item.id);
+      const actions = element('div', 'item-actions');
+      const open = element('button', 'secondary btn-action-open', '打开');
+      const remove = element('button', 'secondary btn-action-delete', '移除');
+      open.setAttribute('aria-label', '打开 ' + item.title);
+      remove.setAttribute('aria-label', '从本地工作台移除 ' + item.title);
+      open.addEventListener('click', () => this.openRecentDocument(item.id));
+      remove.addEventListener('click', async () => {
+        if (!window.confirm('从工作台移除“' + item.title + '”？此操作会删除浏览器保存的副本。')) return;
+        try {
+          await docDB.deleteDocument(item.id);
+          await this.initRecentDocuments();
+          this.showToast('已从本地工作台移除文件');
+        } catch (err) {
+          this.showToast('无法移除文件：' + err.message);
+        }
       });
+      actions.append(open, remove);
+      row.append(main, actions);
+      this.recentListEl.append(row);
+    }
+  }
 
-      row.querySelector('.btn-action-delete').addEventListener('click', async (e) => {
-        e.stopPropagation();
-        await docDB.deleteDocument(item.id);
-        this.showToast(`已删除文档: ${item.title}`);
-        const newDocs = await docDB.getAllDocuments();
-        this.renderRecentDocuments(newDocs);
-      });
-
-      this.recentListEl.appendChild(row);
+  async ensureRuntime() {
+    if (this.server) return;
+    this.runtime = await import('./editor-runtime.js');
+    this.server = new this.runtime.EditorServer({
+      onSaveDocument: (doc) => this.handleDocumentSaved(doc),
     });
+  }
+
+  beginOpen(title, subtitle) {
+    if (!this.loadingMask.hidden || this.currentEditor) return false;
+    this.returnFocus = document.activeElement;
+    this.showLoading(title, subtitle);
+    return true;
   }
 
   /**
    * 新建文档并打开
    */
   async createNewDocument(type) {
-    this.showLoading(`正在创建${type.toUpperCase()}文档...`, '正在加载内置模板');
+    if (!this.beginOpen('正在新建文档…')) return;
     try {
+      await this.ensureRuntime();
       this.server.openNew(type);
       const doc = this.server.getDocument();
 
@@ -332,7 +274,7 @@ class AppManager {
       const initialRecord = await docDB.saveDocument({
         title: doc.title,
         fileType: doc.fileType,
-        size: 0,
+        data: type === 'pdf' ? this.server.sourceData : null,
         updatedAt: Date.now(),
         createdAt: Date.now(),
       });
@@ -350,8 +292,9 @@ class AppManager {
    * 打开本地选择的文件
    */
   async openLocalFile(file) {
-    this.showLoading(`正在打开本地文档: ${file.name}`, '通过 DecompressionStream 准备 x2t 转换内核');
+    if (!this.beginOpen('正在打开本地文件…', file.name)) return;
     try {
+      await this.ensureRuntime();
       const buffer = await file.arrayBuffer();
       const ext = getFileExt(file.name) || 'docx';
 
@@ -380,17 +323,15 @@ class AppManager {
    * 打开网络链接文档
    */
   async openUrlDocument(url) {
-    this.showLoading('正在下载并解析网络文档...', url);
+    if (!this.beginOpen('正在导入链接中的文件…')) return;
     try {
+      await this.ensureRuntime();
       await this.server.openUrl(url);
       const doc = this.server.getDocument();
-
       const record = await docDB.saveDocument({
         title: doc.title,
         fileType: doc.fileType,
-        size: 0,
-        updatedAt: Date.now(),
-        createdAt: Date.now(),
+        data: this.server.sourceData,
       });
       this.activeDocId = record.id;
 
@@ -406,8 +347,9 @@ class AppManager {
    * 从 IndexedDB 打开最近文档
    */
   async openRecentDocument(id) {
-    this.showLoading('正在从本地数据库加载文档...', '加载中');
+    if (!this.beginOpen('正在读取本地记录…')) return;
     try {
+      await this.ensureRuntime();
       const record = await docDB.getDocument(id);
       if (!record) {
         throw new Error('未找到该文档记录');
@@ -440,19 +382,20 @@ class AppManager {
     this.docTitleEl.textContent = doc.title;
     this.setSaveStatus(true);
 
-    // 切换视图到编辑器
-    this.mainWrapper.style.display = 'none';
-    this.editorContainer.style.display = 'flex';
+    await this.ensureDocsApi();
 
-    // 绑定 MockSocket
+    // 切换视图到编辑器
+    this.mainWrapper.hidden = true;
+    this.editorContainer.hidden = false;
+
+    const { MockSocket, io, createXHRProxy, createFetchProxy, isExtendedPdfFile } = this.runtime;
+
     MockSocket.on('connect', this.server.handleConnect);
     MockSocket.on('disconnect', this.server.handleDisconnect);
 
-    // 确保 API 脚本已加载
-    await this.ensureDocsApi();
-
-    // 清理旧 DOM 占位符
-    this.editorPlaceholder.innerHTML = '';
+    const placeholder = document.createElement('div');
+    placeholder.id = 'editor-placeholder';
+    this.editorFrame.replaceChildren(placeholder);
 
     const onAppReady = () => {
       console.log('[AppManager] ONLYOFFICE onAppReady 触发，注入 Iframe 代理...');
@@ -523,15 +466,11 @@ class AppManager {
           // 需要恢复时删掉下面两行即可。
           help: false,
           feedback: false,
+          plugins: false,
           features: {
             spellcheck: {
               change: false,
             },
-          },
-          logo: {
-            image: location.origin + '/logo-name_black.svg',
-            imageDark: location.origin + '/logo-name_white.svg',
-            url: location.origin,
           },
         },
       },
@@ -542,6 +481,7 @@ class AppManager {
         onDocumentReady: () => {
           console.log('[AppManager] 文档渲染完毕！');
           this.hideLoading();
+          this.btnBack.focus();
         },
         onDocumentStateChange: (e) => {
           if (e.data) {
@@ -563,21 +503,24 @@ class AppManager {
   /**
    * 文档保存回调（当用户保存或下载时自动持久化到本地数据库）
    */
-  async handleDocumentSaved({ id, title, fileType, data }) {
+  async handleDocumentSaved({ title, fileType, data }) {
     console.log('[AppManager] 收到文档保存通知，同步至 IndexedDB:', title);
     try {
+      const id = this.activeDocId;
+      const previous = id && await docDB.getDocument(id);
       await docDB.saveDocument({
-        id: this.activeDocId || ('doc_' + Date.now()),
+        id,
+        createdAt: previous?.createdAt,
         title: title,
         fileType: fileType,
         size: data ? data.byteLength : 0,
         updatedAt: Date.now(),
         data: data,
       });
-      this.setSaveStatus(true);
-      this.showToast('文档已安全同步至本地数据库！');
+      if (this.activeDocId === id) this.setSaveStatus(true);
+      this.showToast('已保存到本地工作台');
     } catch (e) {
-      console.error('同步保存至 IndexedDB 失败:', e);
+      this.showToast('保存失败：' + e.message);
     }
   }
 
@@ -588,6 +531,7 @@ class AppManager {
     this.showLoading('正在返回文档管理器...');
     try {
       if (this.currentEditor) {
+        const { MockSocket } = this.runtime;
         MockSocket.off('connect', this.server.handleConnect);
         MockSocket.off('disconnect', this.server.handleDisconnect);
         try {
@@ -596,36 +540,35 @@ class AppManager {
         this.currentEditor = null;
       }
 
-      this.editorPlaceholder.innerHTML = '';
-      this.editorContainer.style.display = 'none';
-      this.mainWrapper.style.display = 'block';
+      this.editorFrame.replaceChildren();
+      this.editorContainer.hidden = true;
+      this.mainWrapper.hidden = false;
+      this.activeDocId = null;
+      this.server.downloadOnSave = true;
+      if (this.returnFocus?.isConnected) this.returnFocus.focus();
 
       // 刷新最近文件列表
-      const docs = await docDB.getAllDocuments();
-      this.renderRecentDocuments(docs);
+      await this.initRecentDocuments();
+      if (!this.returnFocus?.isConnected) this.btnSelectFile.focus();
     } finally {
       this.hideLoading();
     }
   }
 
   ensureDocsApi() {
-    return new Promise((resolve, reject) => {
-      if (window.DocsAPI && window.DocsAPI.DocEditor) {
-        resolve();
-        return;
-      }
-      const scriptUrl = './v9.3.0.24-1/web-apps/apps/api/documents/api.js';
-      const existing = document.querySelector(`script[src="${scriptUrl}"]`);
-      if (existing) {
-        existing.onload = () => resolve();
-        return;
-      }
+    if (window.DocsAPI?.DocEditor) return Promise.resolve();
+    this.apiPromise ??= new Promise((resolve, reject) => {
       const script = document.createElement('script');
-      script.src = scriptUrl;
-      script.onload = () => resolve();
-      script.onerror = (e) => reject(new Error('加载 ONLYOFFICE api.js 失败'));
+      script.src = DOCS_API;
+      script.onload = () => window.DocsAPI?.DocEditor ? resolve() : script.onerror();
+      script.onerror = () => {
+        script.remove();
+        this.apiPromise = null;
+        reject(new Error('编辑器资源加载失败，请重试'));
+      };
       document.head.appendChild(script);
     });
+    return this.apiPromise;
   }
 }
 

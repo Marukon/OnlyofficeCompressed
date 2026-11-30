@@ -6,3 +6,4 @@ scripts/*.png
 .vscode/
 __pycache__/
 scripts/test_empty_list.py
+/_build/
